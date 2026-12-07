@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  var CSE_VERSION = 'v1.00.01';
+  var CSE_VERSION = 'v1.00.02';
   var GEMINI_MODEL = 'gemini-3.1-flash-lite';
   var STORE = 'cseready-v1';
   var B = window.CSEBank;
@@ -476,6 +476,7 @@
   }
   function showUpdate() { $('updateStatus').textContent = 'A new version is ready.'; $('updateApply').hidden = false; toast('Update available - see Profile'); }
   $('updateCheck').onclick = function () {
+    if (NATIVE) { tapUpdate(); return; }
     if (!swReg) { toast('Updates are checked when installed as an app'); return; }
     $('updateStatus').textContent = 'Checking...';
     swReg.update().then(function () {
@@ -485,6 +486,68 @@
     }).catch(function () { $('updateStatus').textContent = 'Could not check. Are you offline?'; });
   };
   $('updateApply').onclick = function () { if (swReg && swReg.waiting) swReg.waiting.postMessage('SKIP_WAITING'); };
+
+  /* ---------- tap the version to update ---------- */
+  var REPO = 'WinF-os/CSEReady';
+  var NATIVE = !!(window.Android && window.Android.appInfo);
+  var pendingCalls = {}, callSeq = 0, updating = false;
+  window.__native = function (id, ok, text) { var c = pendingCalls[id]; if (c) { delete pendingCalls[id]; c(ok, text); } };
+  function nativeCall(fn, args) {
+    return new Promise(function (resolve, reject) {
+      var id = 'c' + (++callSeq);
+      pendingCalls[id] = function (ok, t) { if (ok) resolve(t); else reject(new Error(t)); };
+      window.Android[fn].apply(window.Android, args.concat([id]));
+    });
+  }
+  function isNewer(a, b) {
+    var x = String(a).replace(/^v/i, '').split('.').map(Number), y = String(b).replace(/^v/i, '').split('.').map(Number);
+    for (var i = 0; i < 3; i++) { if ((x[i] || 0) > (y[i] || 0)) return true; if ((x[i] || 0) < (y[i] || 0)) return false; }
+    return false;
+  }
+  function setVTag(txt) { $('versionTag').textContent = txt; }
+  function resetVTag() { updating = false; setVTag(CSE_VERSION); }
+  window.__updProgress = function (p) { setVTag('Downloading ' + (p >= 0 ? p + '%' : '...')); };
+  window.__updFail = function (m) { resetVTag(); toast('Update did not install: ' + m); };
+  window.__back = function () {
+    if (current === 'home') return false;
+    if (quiz) { if (!confirm('Leave this session? Your answers so far will not be saved.')) return true; clearInterval(timerId); quiz = null; }
+    go('home'); return true;
+  };
+  function latestRelease() {
+    return nativeCall('get', ['https://api.github.com/repos/' + REPO + '/releases/latest']).then(function (txt) {
+      var rel = JSON.parse(txt), asset = (rel.assets || []).filter(function (a) { return /\.apk$/i.test(a.name); })[0];
+      return { tag: rel.tag_name, url: asset && asset.browser_download_url, newer: isNewer(rel.tag_name, String(window.Android.appInfo()).split('|')[0]) };
+    });
+  }
+  function tapUpdate() {
+    if (updating) return;
+    if (quiz) { toast('Finish or exit your session first, then tap the version'); return; }
+    if (NATIVE) {
+      updating = true; setVTag('Checking...');
+      latestRelease().then(function (r) {
+        if (!r.newer) { resetVTag(); toast('You are on the latest version (' + CSE_VERSION + ')'); return; }
+        if (!r.url) { resetVTag(); toast('Update ' + r.tag + ' has no APK yet'); return; }
+        setVTag('Downloading...'); toast('Updating to ' + r.tag);
+        return nativeCall('install', [r.url]).then(function () { resetVTag(); toast('Tap Install on the Android prompt'); });
+      }).catch(function (e) {
+        resetVTag();
+        toast(e.message === 'PERMISSION' ? 'Allow "Install unknown apps" for this app, then tap the version again' : e.message === 'offline' ? 'No internet connection' : (e.message || 'Update failed'));
+      });
+      return;
+    }
+    if (!swReg) { toast('Updates are checked when installed as an app'); return; }
+    updating = true; setVTag('Checking...');
+    swReg.update().then(function () {
+      setTimeout(function () {
+        resetVTag();
+        if (swReg.waiting) { toast('Updating...'); swReg.waiting.postMessage('SKIP_WAITING'); } else toast('You are on the latest version (' + CSE_VERSION + ')');
+      }, 1200);
+    }).catch(function () { resetVTag(); toast('Could not check. Are you offline?'); });
+  }
+  $('versionTag').onclick = tapUpdate;
+  if (NATIVE) setTimeout(function () {   // quiet check on launch: only changes the label, never downloads on its own
+    latestRelease().then(function (r) { if (r.newer && !updating) setVTag(CSE_VERSION + ' - tap to update'); }).catch(function () {});
+  }, 2500);
 
   /* ---------- boot ---------- */
   $('versionTag').textContent = CSE_VERSION;

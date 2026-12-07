@@ -1,0 +1,26 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace = "io.github.winfos.cseready"
+    compileSdk = 36
+    defaultConfig {
+        applicationId "io.github.winfos.cseready"
+        minSdk 26
+        targetSdk 35
+        // MUST increase every release or Android treats a new APK as a conflict instead of an update.
+        // Scheme: major*10000 + minor*100 + patch  (v1.00.02 -> 10002)
+        versionCode 10002
+        versionName "1.00.02"
+    }
+    // The web app files are copied into app/src/main/assets by build-apk.ps1 before each build.
+    buildTypes {
+        release { minifyEnabled false }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+// No third-party dependencies on purpose: plain Android framework only.

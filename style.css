@@ -169,3 +169,6 @@ a { color: var(--primary); }
 .spinner { width: 28px; height: 28px; border: 3px solid var(--primary-tint); border-top-color: var(--primary); border-radius: 50%; animation: spin .8s linear infinite; margin: 20px auto; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .quiz-progress > div { transition: none; } .spinner { animation-duration: 2s; } }
+
+.vtag { border: 0; background: var(--primary-tint); color: var(--muted); font: 600 .68rem/1 system-ui, sans-serif; padding: 4px 8px; border-radius: 999px; cursor: pointer; }
+.vtag:active { opacity: .7; }
